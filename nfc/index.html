@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f1b2d">
+<title>NFC Paslezer</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f9,#0f1b2d);--card:light-dark(#fff,#18273d);--ink:light-dark(#0f1b2d,#eef2f7);--mut:light-dark(#5b6878,#9aa8ba);--acc:#2f7cf6;--ok:#1fa463;--err:#e0483e;--line:light-dark(#dde3ea,#2a3b54)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:auto;padding:20px 16px 60px}
+h1{font-size:28px;margin:4px 0 4px}
+p.sub{color:var(--mut);margin:0 0 18px}
+.ring{position:relative;display:grid;place-items:center;height:200px;margin:8px 0 16px}
+.ring span{position:absolute;width:120px;height:120px;border-radius:50%;border:3px solid var(--acc);opacity:0}
+.scanning .ring span{animation:p 2s infinite}.scanning .ring span:nth-child(2){animation-delay:.66s}.scanning .ring span:nth-child(3){animation-delay:1.33s}
+@keyframes p{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.6);opacity:0}}
+@media (prefers-reduced-motion:reduce){.scanning .ring span{animation:none;opacity:.5}}
+.ring svg{width:84px;height:84px;color:var(--acc)}
+button{font:inherit;font-weight:600;border:0;border-radius:12px;min-height:48px;padding:0 18px;cursor:pointer;background:var(--acc);color:#fff}
+button.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row button{flex:1}
+#status{margin:14px 0;padding:12px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+#status.err{border-color:var(--err);color:var(--err)}#status.ok{border-color:var(--ok)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+.card h2{font-size:18px;margin:0 0 10px}
+.f{display:grid;grid-template-columns:9.5em 1fr auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.f:first-of-type{border-top:0}
+.f b{font-weight:500;color:var(--mut);font-size:14px}
+.f code{font:600 17px/1.3 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.f button{min-height:40px;padding:0 12px;font-size:14px}
+.rec{font-size:14px;color:var(--mut);margin-top:8px;overflow-wrap:anywhere}
+ul{list-style:none;padding:0;margin:0}
+li{padding:10px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:4px 10px}
+li:first-child{border-top:0}
+li input{font:inherit;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:transparent;color:var(--ink);width:100%}
+li code{font:600 15px ui-monospace,Menlo,monospace}
+li small{color:var(--mut);grid-column:1/-1}
+.empty{color:var(--mut)}
+@media(max-width:480px){.f{grid-template-columns:1fr auto}.f b{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<main id="app">
+  <h1>NFC Paslezer</h1>
+  <p class="sub">Houd een pas tegen de achterkant van je telefoon en lees het serienummer (UID) uit.</p>
+
+  <div class="ring" aria-hidden="true"><span></span><span></span><span></span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 15c1.5-1.8 1.5-4.2 0-6M10 16.5c2.5-2.7 2.5-6.3 0-9M13 18c3.4-3.6 3.4-8.4 0-12"/></svg>
+  </div>
+
+  <div class="row">
+    <button id="start">Start scannen</button>
+    <button id="stop" class="sec" hidden>Stop</button>
+  </div>
+  <div id="status" role="status">Tik op Start scannen. Werkt in Chrome op Android met NFC aan.</div>
+
+  <section class="card" id="result" hidden>
+    <h2>Laatst gelezen pas</h2>
+    <div id="fields"></div>
+    <div class="rec" id="records"></div>
+  </section>
+
+  <section class="card">
+    <div class="row" style="align-items:center;justify-content:space-between">
+      <h2 style="margin:0">Geschiedenis</h2>
+      <div class="row" style="flex:none">
+        <button class="sec" id="csv">Exporteer CSV</button>
+        <button class="sec" id="clear">Wissen</button>
+      </div>
+    </div>
+    <ul id="hist" style="margin-top:10px"></ul>
+  </section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const statusEl=$('status');
+let reader=null,ctrl=null,hist=[];
+try{hist=JSON.parse(localStorage.getItem('nfcHist')||'[]')}catch(e){hist=[]}
+const save=()=>{try{localStorage.setItem('nfcHist',JSON.stringify(hist))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function setStatus(t,cls=''){statusEl.textContent=t;statusEl.className=cls}
+
+function formats(serial){
+  const bytes=(serial||'').split(':').filter(Boolean).map(h=>parseInt(h,16));
+  if(!bytes.length) return null;
+  const hex=bytes.map(b=>b.toString(16).padStart(2,'0').toUpperCase());
+  const be=bytes.reduce((a,b)=>a*256n+BigInt(b),0n);
+  const le=[...bytes].reverse().reduce((a,b)=>a*256n+BigInt(b),0n);
+  const out=[
+    ['UID (hex)',hex.join(':')],
+    ['Hex aaneengesloten',hex.join('')],
+    ['Hex omgedraaid',[...hex].reverse().join('')],
+    ['Decimaal',be.toString()],
+    ['Decimaal omgedraaid',le.toString()],
+  ];
+  if(bytes.length===4) out.push(['10-cijferig (omgedraaid)',le.toString().padStart(10,'0')]);
+  out.push(['Lengte',bytes.length+' bytes']);
+  return out;
+}
+
+function decodeRecord(r){
+  try{
+    if(r.recordType==='text'){return 'Tekst: '+new TextDecoder(r.encoding||'utf-8').decode(r.data)}
+    if(r.recordType==='url'||r.recordType==='absolute-url'){return 'Link: '+new TextDecoder().decode(r.data)}
+    return r.recordType+(r.mediaType?' ('+r.mediaType+')':'');
+  }catch(e){return r.recordType}
+}
+
+function show(serial,records){
+  const f=formats(serial);
+  $('result').hidden=false;
+  if(!f){$('fields').innerHTML='<p class="empty">Deze pas gaf geen serienummer door (bijv. bankpas of telefoon met willekeurig ID).</p>';}
+  else $('fields').innerHTML=f.map(([k,v])=>`<div class="f"><b>${k}</b><code>${esc(v)}</code>${k==='Lengte'?'<span></span>':`<button class="sec" data-copy="${esc(v)}">Kopieer</button>`}</div>`).join('');
+  $('records').textContent=records.length?('Inhoud: '+records.join(' · ')):'Geen NDEF-gegevens op de pas.';
+}
+
+function renderHist(){
+  $('hist').innerHTML=hist.length?hist.map((h,i)=>`<li><input aria-label="Naam" data-i="${i}" value="${esc(h.name||'')}" placeholder="Naam (bijv. werkpas)"><button class="sec" data-del="${i}" style="min-height:40px">✕</button><code>${esc(h.uid||'geen UID')}</code><small>${new Date(h.t).toLocaleString('nl-NL')}${h.dec?' · dec '+esc(h.dec):''}</small></li>`).join(''):'<li class="empty">Nog geen passen gescand.</li>';
+}
+
+async function start(){
+  if(!('NDEFReader' in window)){
+    setStatus('Web NFC wordt hier niet ondersteund. Open deze pagina in Chrome op Android (via https) en zet NFC aan in je instellingen.','err');return;
+  }
+  try{
+    reader=new NDEFReader();ctrl=new AbortController();
+    await reader.scan({signal:ctrl.signal});
+    document.body.classList.add('scanning');
+    $('start').hidden=true;$('stop').hidden=false;
+    setStatus('Klaar. Houd een pas tegen de achterkant (midden) van je telefoon.');
+    reader.onreading=e=>{
+      const recs=[...e.message.records].map(decodeRecord);
+      show(e.serialNumber,recs);
+      const f=formats(e.serialNumber);
+      const uid=f?f[0][1]:'';
+      const prev=hist.find(h=>h.uid&&h.uid===uid);
+      hist.unshift({uid,dec:f?f[4][1]:'',t:Date.now(),name:prev?prev.name:''});
+      hist=hist.slice(0,200);save();renderHist();
+      setStatus(uid?`Gelezen: ${uid}${prev&&prev.name?' ('+prev.name+')':''}`:'Pas gelezen, maar zonder serienummer.','ok');
+      if(navigator.vibrate) navigator.vibrate(80);
+    };
+    reader.onreadingerror=()=>setStatus('Pas gedetecteerd, maar Chrome kan dit type niet lezen (bijv. bankpas, OV-chipkaart of MIFARE Classic). Zie uitleg hieronder.','err');
+  }catch(err){
+    setStatus(err.name==='NotAllowedError'?'Toestemming voor NFC geweigerd. Sta NFC toe via het slotje in de adresbalk.':'Kon niet starten: '+err.message,'err');
+  }
+}
+function stop(){if(ctrl)ctrl.abort();document.body.classList.remove('scanning');$('start').hidden=false;$('stop').hidden=true;setStatus('Gestopt.')}
+
+$('start').addEventListener('click',start);
+$('stop').addEventListener('click',stop);
+document.addEventListener('click',async e=>{
+  const c=e.target.closest('[data-copy]');
+  if(c){try{await navigator.clipboard.writeText(c.dataset.copy);c.textContent='Gekopieerd';setTimeout(()=>c.textContent='Kopieer',1200)}catch(x){setStatus('Kopiëren mislukt.','err')}}
+  const d=e.target.closest('[data-del]');
+  if(d){hist.splice(+d.dataset.del,1);save();renderHist()}
+});
+$('hist').addEventListener('change',e=>{if(e.target.dataset.i!=null){hist[+e.target.dataset.i].name=e.target.value;save()}});
+$('clear').addEventListener('click',()=>{if($('clear').dataset.sure){hist=[];save();renderHist();$('clear').textContent='Wissen';delete $('clear').dataset.sure}else{$('clear').textContent='Zeker?';$('clear').dataset.sure=1;setTimeout(()=>{$('clear').textContent='Wissen';delete $('clear').dataset.sure},3000)}});
+$('csv').addEventListener('click',()=>{
+  const rows=[['naam','uid_hex','decimaal','tijd'],...hist.map(h=>[h.name||'',h.uid,h.dec,new Date(h.t).toISOString()])];
+  const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='nfc-passen.csv';a.click();
+});
+renderHist();
+}
+</script>
+</body>
+</html>

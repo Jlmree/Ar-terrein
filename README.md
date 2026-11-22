@@ -11,3 +11,7 @@ Open `index.html` via GitHub Pages (https) zodat AR, camera en GPS werken.
 ## Verkenner
 
 `verkenner/` – realtime kaart in Skyrim-stijl (perkament, inkt, kompasbalk) met fog of war: alleen waar je met GPS bent geweest trekt de mist op. Plekken (dorpen, hunebedden, molens, heuvels…) worden "ontdekt", met dagboek en statistieken. Kaartdata: © OpenStreetMap-bijdragers via Overpass. Open via GitHub Pages: `/verkenner/`.
+
+## NFC Paslezer
+
+`nfc/` – lees het serienummer (UID) van NFC-passen uit met je telefoon (Web NFC, Chrome op Android). Toont hex, omgedraaid en decimaal (incl. 10-cijferig), met geschiedenis, namen en CSV-export. Open via GitHub Pages: `/nfc/`.
