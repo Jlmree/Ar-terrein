@@ -411,8 +411,28 @@ const bases={
   'Luchtfoto (NL)':L.tileLayer('https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/{z}/{x}/{y}.jpeg',{maxZoom:19,crossOrigin:true,attribution:'© PDOK'}),
   'OpenStreetMap':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,crossOrigin:true,attribution:'© OpenStreetMap'}),
 };
-bases['Topografisch'].addTo(map);
+/* basiskaart: betrouwbare PDOK-kaart als standaard, automatisch wisselen als tegels niet laden */
+const BASE_ORDER=['BRT (NL)','OpenStreetMap','Topografisch','Luchtfoto (NL)'];
+let curBase=BASE_ORDER[0], baseOk=0, baseErr=0;
+const tried=new Set([curBase]);
+for(const [n,l] of Object.entries(bases)){
+  l.on('tileload',()=>{if(n===curBase)baseOk++;});
+  l.on('tileerror',()=>{
+    if(n!==curBase||baseOk>0||++baseErr<4)return;
+    const nx=BASE_ORDER.find(b=>!tried.has(b));
+    if(!nx)return;
+    tried.add(nx); map.removeLayer(bases[n]); bases[nx].addTo(map);
+    try{toast('Kaart "'+n+'" laadt niet – gewisseld naar "'+nx+'"');}catch(e){}
+  });
+}
+map.on('baselayerchange',e=>{curBase=Object.keys(bases).find(k=>bases[k]===e.layer)||curBase;baseOk=0;baseErr=0;});
+map.on('layeradd',e=>{const k=Object.keys(bases).find(k=>bases[k]===e.layer);if(k){curBase=k;baseOk=0;baseErr=0;}});
+bases[curBase].addTo(map);
 L.control.layers(bases,null,{position:'topright'}).addTo(map);
+/* in de app kan het venster na het laden nog van formaat veranderen → kaart opnieuw meten */
+const fixSize=()=>{try{map.invalidateSize();}catch(e){}};
+addEventListener('load',fixSize); setTimeout(fixSize,400); setTimeout(fixSize,1500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)fixSize();});
 L.control.zoom({position:'topright'}).addTo(map);
 const rect=L.rectangle([[0,0],[0,0]],{color:'#e11d48',weight:2.5,fillOpacity:.06,interactive:false}).addTo(map);
 const gridLayer=L.layerGroup().addTo(map);
