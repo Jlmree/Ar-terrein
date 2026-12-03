@@ -434,6 +434,37 @@ const fixSize=()=>{try{map.invalidateSize();}catch(e){}};
 addEventListener('load',fixSize); setTimeout(fixSize,400); setTimeout(fixSize,1500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)fixSize();});
 L.control.zoom({position:'topright'}).addTo(map);
+/* 📍 eigen locatie (GPS) op de kiesKaart */
+const gpsPick={dot:null,acc:null,watch:null,last:null,follow:false};
+function gpsPickShow(c){
+  const ll=[c.latitude,c.longitude]; gpsPick.last=ll;
+  if(!gpsPick.dot){
+    gpsPick.acc=L.circle(ll,{radius:c.accuracy,color:'#2563eb',weight:1,fillOpacity:.12,interactive:false}).addTo(map);
+    gpsPick.dot=L.circleMarker(ll,{radius:7,color:'#fff',weight:2.5,fillColor:'#2563eb',fillOpacity:1,interactive:false}).addTo(map);
+  }else{gpsPick.dot.setLatLng(ll);gpsPick.acc.setLatLng(ll).setRadius(c.accuracy);}
+  if(gpsPick.follow){gpsPick.follow=false;map.setView(ll,Math.max(map.getZoom(),15));}
+}
+const GpsCtl=L.Control.extend({options:{position:'topright'},onAdd(){
+  const d=L.DomUtil.create('div','leaflet-bar'),a=L.DomUtil.create('a','',d);
+  a.href='#';a.title='Naar mijn locatie';a.textContent='📍';a.style.cssText='font-size:17px;line-height:30px;text-align:center;cursor:pointer';
+  L.DomEvent.disableClickPropagation(d);
+  L.DomEvent.on(a,'click',e=>{L.DomEvent.preventDefault(e);
+    if(!navigator.geolocation){alert('GPS wordt op dit apparaat niet ondersteund.');return;}
+    if(gpsPick.last) map.setView(gpsPick.last,Math.max(map.getZoom(),15));
+    gpsPick.follow=!gpsPick.last; a.textContent='⏳';
+    if(gpsPick.watch==null){
+      gpsPick.watch=navigator.geolocation.watchPosition(p=>{a.textContent='📍';gpsPickShow(p.coords);},
+        err=>{a.textContent='📍';gpsPick.watch=null;
+          alert(err.code===1?'Geen toestemming voor locatie. Sta locatie toe voor deze site/app (Instellingen → Apps → Terrein3D of Chrome → Locatie).':'Locatie niet gevonden: '+err.message);},
+        {enableHighAccuracy:true,maximumAge:10000,timeout:20000});
+    }else a.textContent='📍';
+  });
+  return d;}});
+new GpsCtl().addTo(map);
+// GPS stoppen (batterij) als je naar 3D gaat of de app wegklikt; 📍 opnieuw tikken zet hem weer aan
+const gpsPickStop=()=>{if(gpsPick.watch!=null){navigator.geolocation.clearWatch(gpsPick.watch);gpsPick.watch=null;}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)gpsPickStop();});
+$('go').addEventListener('click',gpsPickStop);
 const rect=L.rectangle([[0,0],[0,0]],{color:'#e11d48',weight:2.5,fillOpacity:.06,interactive:false}).addTo(map);
 const gridLayer=L.layerGroup().addTo(map);
 const cross=L.circleMarker([0,0],{radius:4,color:'#e11d48',weight:2,fillOpacity:1,interactive:false}).addTo(map);
