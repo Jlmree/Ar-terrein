@@ -421,14 +421,26 @@ for(const [n,l] of Object.entries(bases)){
     if(n!==curBase||baseOk>0||++baseErr<4)return;
     const nx=BASE_ORDER.find(b=>!tried.has(b));
     if(!nx)return;
-    tried.add(nx); map.removeLayer(bases[n]); bases[nx].addTo(map);
+    tried.add(nx); if(NL_BASES.includes(n)) tried.add('__osmFallback'); map.removeLayer(bases[n]); bases[nx].addTo(map);
     try{toast('Kaart "'+n+'" laadt niet – gewisseld naar "'+nx+'"');}catch(e){}
   });
 }
-map.on('baselayerchange',e=>{curBase=Object.keys(bases).find(k=>bases[k]===e.layer)||curBase;baseOk=0;baseErr=0;});
+let baseManual=false; // zelf gekozen in het lagenmenu → niet meer automatisch wisselen
+map.on('baselayerchange',e=>{baseManual=true;curBase=Object.keys(bases).find(k=>bases[k]===e.layer)||curBase;baseOk=0;baseErr=0;});
+/* buiten Nederland heeft PDOK geen kaart → automatisch naar OpenStreetMap, terug in NL weer BRT */
+const NL_BASES=['BRT (NL)','Topo 1:25.000 (NL)','Luchtfoto (NL)'];
+function autoBase(){
+  if(baseManual) return; const c=map.getCenter(), want=inNL(c.lat,c.lng)?'BRT (NL)':'OpenStreetMap';
+  const isNLbase=NL_BASES.includes(curBase);
+  if((want==='OpenStreetMap'&&isNLbase)||(want==='BRT (NL)'&&curBase==='OpenStreetMap'&&!tried.has('__osmFallback'))){
+    map.removeLayer(bases[curBase]); bases[want].addTo(map);
+  }
+}
+map.on('moveend',autoBase);
 map.on('layeradd',e=>{const k=Object.keys(bases).find(k=>bases[k]===e.layer);if(k){curBase=k;baseOk=0;baseErr=0;}});
 bases[curBase].addTo(map);
 L.control.layers(bases,null,{position:'topright'}).addTo(map);
+setTimeout(autoBase,0);
 /* in de app kan het venster na het laden nog van formaat veranderen → kaart opnieuw meten */
 const fixSize=()=>{try{map.invalidateSize();}catch(e){}};
 addEventListener('load',fixSize); setTimeout(fixSize,400); setTimeout(fixSize,1500);
@@ -887,7 +899,7 @@ async function build(p){
     setLoad('Kaart en hoogtes laden…');
     clearTimeout(window._loadDog); window._loadDog=setTimeout(()=>{if(tk===token&&!cur&&!$('loading').classList.contains('hidden')) $('loadT').textContent+=' (duurt lang – trage verbinding? Je kunt terug en opnieuw proberen.)';},45000);
     getOSMFor(bb).catch(()=>{});
-    let layer=p.layer; if(LAYERS[layer].nl&&!inNL(p.lat,p.lon)) layer='topo';
+    let layer=p.layer; if(LAYERS[layer].nl&&!inNL(p.lat,p.lon)) layer='osm'; // PDOK-lagen bestaan alleen voor NL
     const quick=Math.min(1024,maxTex);
     const texP=loadTexFB(bb,layer,quick,(d,t)=>setLoad('Kaart laden… '+Math.round(d/t*100)+'%'));
     const wantAHN=p.dem!=='world'&&inNL(p.lat,p.lon);
@@ -934,7 +946,7 @@ async function build(p){
 }
 async function loadTexFB(bb,layer,size,prog){ // kaart laden met reserves (betrouwbaarste eerst)
   const c=bb.lat!=null&&inNL(bb.lat,bb.lon);
-  const order=[layer,...(c?['brt']:[]),'osm','topo','esri'].filter((k,i,a)=>LAYERS[k]&&a.indexOf(k)===i);
+  const order=[layer,...(c?['brt']:[]),'osm','esri','topo'].filter((k,i,a)=>LAYERS[k]&&a.indexOf(k)===i);
   let last;
   for(const k of order){
     try{return {cv:await loadTexture(bb,k,size,prog),layer:k,note:k===layer?'':LAYERS[layer].name+' mislukt → '+LAYERS[k].name+'. '};}
