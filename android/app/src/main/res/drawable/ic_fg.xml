@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- achterste bergkam -->
+    <path android:fillColor="#5E8C61"
+        android:pathData="M28,72 L46,42 L56,56 L66,40 L82,72 Z" />
+    <!-- voorste heuvel -->
+    <path android:fillColor="#A9C97A"
+        android:pathData="M26,76 Q40,58 54,66 Q68,74 82,60 L82,78 L26,78 Z" />
+    <!-- sneeuwtop -->
+    <path android:fillColor="#F2EFE6"
+        android:pathData="M61,48 L66,40 L71,50 L67,47 L64,50 Z" />
+    <!-- hoogtelijnen -->
+    <path android:strokeColor="#F2EFE6" android:strokeWidth="1.6"
+        android:fillColor="#00000000" android:strokeLineCap="round"
+        android:pathData="M32,82 Q54,74 76,82" />
+</vector>

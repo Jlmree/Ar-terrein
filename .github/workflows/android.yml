@@ -1,0 +1,52 @@
+name: Android APK (Terrein3D)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: APK bouwen
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: APK hernoemen
+        run: cp android/app/build/outputs/apk/release/app-release.apk Terrein3D.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Terrein3D-apk
+          path: Terrein3D.apk
+
+      - name: Release publiceren
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: terrein3d-v1.0.${{ github.run_number }}
+          name: Terrein3D 1.0.${{ github.run_number }}
+          body: |
+            Installeer Terrein3D.apk op je telefoon, of volg deze repo in Obtainium voor automatische updates.
+            De app laadt https://jlmree.github.io/Ar-terrein/ – wijzigingen aan de website zijn dus meteen zichtbaar.
+          files: Terrein3D.apk
+          make_latest: true
