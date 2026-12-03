@@ -521,7 +521,10 @@ $('go').onclick=()=>{
 $('back').onclick=()=>{$('view').classList.add('hidden');$('pick').classList.remove('hidden');running=false;map.invalidateSize();};
 
 /* =================== DATA LADEN =================== */
-function loadImg(url){return new Promise((res,rej)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>res(im);im.onerror=()=>rej(new Error('img '+url));im.src=url;});}
+function loadImg(url,ms=15000){return new Promise((res,rej)=>{const im=new Image();im.crossOrigin='anonymous';
+  const to=setTimeout(()=>{im.onload=im.onerror=null;try{im.src='';}catch(e){}rej(new Error('timeout '+url));},ms); // nooit eeuwig blijven wachten
+  im.onload=()=>{clearTimeout(to);res(im);};im.onerror=()=>{clearTimeout(to);rej(new Error('img '+url));};im.src=url;});}
+function withTimeout(p,ms,what){return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(what+' reageert niet')),ms))]);}
 async function pool(items,k,fn){let i=0;await Promise.all(Array.from({length:k},async()=>{while(i<items.length){const it=items[i++];await fn(it);}}));}
 function setLoad(t){$('loading').classList.remove('hidden');$('loadT').textContent=t;}
 function hideLoad(){$('loading').classList.add('hidden');}
@@ -553,8 +556,8 @@ async function loadTerrarium(bb,n){
   const tw=tx1-tx0+1, th=ty1-ty0+1, cv=document.createElement('canvas'); cv.width=tw*256; cv.height=th*256;
   const ctx=cv.getContext('2d',{willReadFrequently:true});
   const list=[];for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++)list.push([tx,ty]);
-  let ok=0;
-  await pool(list,6,async([tx,ty])=>{try{const im=await loadImg(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${tx}/${ty}.png`);ctx.drawImage(im,(tx-tx0)*256,(ty-ty0)*256);ok++;}catch(e){}});
+  let ok=0, fail=0, dead=false;
+  await pool(list,6,async([tx,ty])=>{if(dead) return; try{const im=await loadImg(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${tx}/${ty}.png`,12000);ctx.drawImage(im,(tx-tx0)*256,(ty-ty0)*256);ok++;}catch(e){if(!ok&&++fail>=4) dead=true;}});
   if(!ok) throw new Error('Hoogtetegels niet bereikbaar');
   const d=ctx.getImageData(0,0,cv.width,cv.height).data, W=cv.width, H=cv.height, Hm=new Float32Array(W*H);
   for(let i=0;i<W*H;i++){const v=d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768; Hm[i]=(d[i*4+3]<255||v<-1000)?NaN:v;}
@@ -590,7 +593,7 @@ function bilin(A,W,H,x,y){
 let GeoTIFFmod=null;
 async function loadAHN(bb,n,cov,ovs=1.6){
   if(!window.proj4) throw new Error('proj4 ontbreekt');
-  if(!GeoTIFFmod) GeoTIFFmod=await import('https://cdn.jsdelivr.net/npm/geotiff@2.1.3/+esm');
+  if(!GeoTIFFmod) GeoTIFFmod=await withTimeout(import('https://cdn.jsdelivr.net/npm/geotiff@2.1.3/+esm'),20000,'GeoTIFF-bibliotheek');
   const m=33, C=new Float64Array(m*m*2);
   let X0=Infinity,X1=-Infinity,Y0=Infinity,Y1=-Infinity;
   for(let j=0;j<m;j++)for(let i=0;i<m;i++){
@@ -634,12 +637,12 @@ async function loadTexture(bb,key,maxTex,onProg){
     const sz=Math.min(maxTex,2048);
     const url=`${L.wms}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${L.layer}&STYLES=&CRS=EPSG:3857&BBOX=${bb.x0},${bb.y0},${bb.x1},${bb.y1}&WIDTH=${sz}&HEIGHT=${sz}&FORMAT=image/png`;
     onProg&&onProg(0,1);
-    const im=await loadImg(url); const cv=document.createElement('canvas'); cv.width=cv.height=sz;
+    const im=await loadImg(url,25000); const cv=document.createElement('canvas'); cv.width=cv.height=sz;
     const ctx=cv.getContext('2d'); ctx.fillStyle='#f4f1e8'; ctx.fillRect(0,0,sz,sz); ctx.drawImage(im,0,0,sz,sz); return cv;
   }
   let z=Math.floor(Math.log2(maxTex*WORLD/(256*bb.W))); z=clamp(z,1,L.maxZ);
   for(let k=0;k<3;k++){ // bij mislukken: niveau lager proberen
-    try{return await loadTilesAt(bb,L,z-k,maxTex,onProg);}catch(e){if(k===2||z-k<=1) throw e;}
+    try{return await loadTilesAt(bb,L,z-k,maxTex,onProg);}catch(e){if(e.dead||k===2||z-k<=1) throw e;}
   }
 }
 async function loadTilesAt(bb,L,z,maxTex,onProg){
@@ -648,9 +651,10 @@ async function loadTilesAt(bb,L,z,maxTex,onProg){
   const cv=document.createElement('canvas'); cv.width=cv.height=out; const ctx=cv.getContext('2d');
   ctx.fillStyle='#d9d6cc'; ctx.fillRect(0,0,out,out);
   const list=[]; for(let ty=Math.floor(py0/256);ty<=Math.floor((py0+pw)/256);ty++)for(let tx=Math.floor(px0/256);tx<=Math.floor((px0+pw)/256);tx++)list.push([tx,ty]);
-  let done=0, ok=0;
-  await pool(list,12,async([tx,ty])=>{try{const im=await loadImg(L.url(z,tx,ty));
-    ctx.drawImage(im,(tx*256-px0)*s,(ty*256-py0)*s,256*s+0.6,256*s+0.6);ok++;}catch(e){} done++; onProg&&onProg(done,list.length);});
+  let done=0, ok=0, fail=0, dead=false;
+  await pool(list,12,async([tx,ty])=>{if(dead) return; try{const im=await loadImg(L.url(z,tx,ty),10000);
+    ctx.drawImage(im,(tx*256-px0)*s,(ty*256-py0)*s,256*s+0.6,256*s+0.6);ok++;}catch(e){if(!ok&&++fail>=6) dead=true;} done++; onProg&&onProg(done,list.length);});
+  if(dead){const e=new Error('kaartserver niet bereikbaar');e.dead=true;throw e;}
   if(ok<list.length*0.3) throw new Error('kaarttegels niet bereikbaar');
   return cv;
 }
@@ -850,6 +854,7 @@ async function build(p){
   try{
     // alles tegelijk starten: hoogtes (AHN én wereldwijd als reserve), een snelle kaart en de OSM-gegevens
     setLoad('Kaart en hoogtes laden…');
+    clearTimeout(window._loadDog); window._loadDog=setTimeout(()=>{if(tk===token&&!cur&&!$('loading').classList.contains('hidden')) $('loadT').textContent+=' (duurt lang – trage verbinding? Je kunt terug en opnieuw proberen.)';},45000);
     getOSMFor(bb).catch(()=>{});
     let layer=p.layer; if(LAYERS[layer].nl&&!inNL(p.lat,p.lon)) layer='topo';
     const quick=Math.min(1024,maxTex);
@@ -896,11 +901,15 @@ async function build(p){
       else{$('feat').textContent='kenmerken niet geladen';toast('Wegen, bruggen en labels konden niet laden (OSM-server druk). Probeer later opnieuw.');}}
   }
 }
-async function loadTexFB(bb,layer,size,prog){ // kaart laden met reserves
-  try{return {cv:await loadTexture(bb,layer,size,prog),layer,note:''};}
-  catch(e){console.warn('tex',e);
-    try{return {cv:await loadTexture(bb,'topo',size,prog),layer:'topo',note:LAYERS[layer].name+' mislukt → OpenTopoMap. '};}
-    catch(e2){return {cv:await loadTexture(bb,'osm',size,prog),layer:'osm',note:LAYERS[layer].name+' mislukt → OpenStreetMap. '};}}
+async function loadTexFB(bb,layer,size,prog){ // kaart laden met reserves (betrouwbaarste eerst)
+  const c=bb.lat!=null&&inNL(bb.lat,bb.lon);
+  const order=[layer,...(c?['brt']:[]),'osm','topo','esri'].filter((k,i,a)=>LAYERS[k]&&a.indexOf(k)===i);
+  let last;
+  for(const k of order){
+    try{return {cv:await loadTexture(bb,k,size,prog),layer:k,note:k===layer?'':LAYERS[layer].name+' mislukt → '+LAYERS[k].name+'. '};}
+    catch(e){console.warn('tex',k,e);last=e;}
+  }
+  throw last||new Error('kaart niet bereikbaar');
 }
 function swapMainTexture(cv){
   if(!cur||!terrain) return; const old=mainSurf; mainSurf=mkSurf(cur.bb,cv); if(old.ovl&&old.canvas.width===cv.width){mainSurf.ovl=old.ovl;mainSurf.ovlKey=old.ovlKey;}
