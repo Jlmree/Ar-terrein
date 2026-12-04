@@ -4,26 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0f1b2d">
-<title>NFC Paslezer</title>
+<title>NFC Lezer &amp; Schrijver</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f6f9,#0f1b2d);--card:light-dark(#fff,#18273d);--ink:light-dark(#0f1b2d,#eef2f7);--mut:light-dark(#5b6878,#9aa8ba);--acc:#2f7cf6;--ok:#1fa463;--err:#e0483e;--line:light-dark(#dde3ea,#2a3b54)}
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f9,#0f1b2d);--card:light-dark(#fff,#18273d);--ink:light-dark(#0f1b2d,#eef2f7);--mut:light-dark(#5b6878,#9aa8ba);--acc:#2f7cf6;--ok:#1fa463;--err:#e0483e;--warn:#d98a00;--line:light-dark(#dde3ea,#2a3b54)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:640px;margin:auto;padding:20px 16px 60px}
 h1{font-size:28px;margin:4px 0 4px}
-p.sub{color:var(--mut);margin:0 0 18px}
-.ring{position:relative;display:grid;place-items:center;height:200px;margin:8px 0 16px}
-.ring span{position:absolute;width:120px;height:120px;border-radius:50%;border:3px solid var(--acc);opacity:0}
+p.sub{color:var(--mut);margin:0 0 14px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:5px;margin:0 0 6px}
+.tabs button{background:transparent;color:var(--mut);min-height:44px}
+.tabs button[aria-selected=true]{background:var(--acc);color:#fff}
+.ring{position:relative;display:grid;place-items:center;height:170px;margin:4px 0 12px}
+.ring span{position:absolute;width:110px;height:110px;border-radius:50%;border:3px solid var(--acc);opacity:0}
 .scanning .ring span{animation:p 2s infinite}.scanning .ring span:nth-child(2){animation-delay:.66s}.scanning .ring span:nth-child(3){animation-delay:1.33s}
 @keyframes p{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.6);opacity:0}}
 @media (prefers-reduced-motion:reduce){.scanning .ring span{animation:none;opacity:.5}}
-.ring svg{width:84px;height:84px;color:var(--acc)}
+.ring svg{width:80px;height:80px;color:var(--acc)}
 button{font:inherit;font-weight:600;border:0;border-radius:12px;min-height:48px;padding:0 18px;cursor:pointer;background:var(--acc);color:#fff}
 button.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
-button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.row{display:flex;gap:10px;flex-wrap:wrap}.row button{flex:1}
+button.danger{background:var(--err)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>button{flex:1}
 #status{margin:14px 0;padding:12px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
-#status.err{border-color:var(--err);color:var(--err)}#status.ok{border-color:var(--ok)}
+#status.err{border-color:var(--err);color:var(--err)}#status.ok{border-color:var(--ok)}#status.busy{border-color:var(--acc)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
 .card h2{font-size:18px;margin:0 0 10px}
 .f{display:grid;grid-template-columns:9.5em 1fr auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
@@ -31,128 +36,391 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .f b{font-weight:500;color:var(--mut);font-size:14px}
 .f code{font:600 17px/1.3 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
 .f button{min-height:40px;padding:0 12px;font-size:14px}
-.rec{font-size:14px;color:var(--mut);margin-top:8px;overflow-wrap:anywhere}
+.recs{margin-top:10px;display:grid;gap:8px}
+.recs div{font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere;white-space:pre-wrap}
+.recs div b{display:block;font-size:13px;color:var(--mut);font-weight:600}
 ul{list-style:none;padding:0;margin:0}
 li{padding:10px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:4px 10px}
 li:first-child{border-top:0}
-li input{font:inherit;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:transparent;color:var(--ink);width:100%}
+input,select,textarea{font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:transparent;color:var(--ink);width:100%}
+select option{background:var(--card);color:var(--ink)}
+textarea{min-height:90px;resize:vertical}
+li input{padding:6px 8px;border-radius:8px}
 li code{font:600 15px ui-monospace,Menlo,monospace}
 li small{color:var(--mut);grid-column:1/-1}
 .empty{color:var(--mut)}
+label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px;font-weight:500}
+label.chk{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;margin-top:14px}
+label.chk input{width:22px;height:22px;flex:none}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.chips button{flex:none;min-height:40px;font-size:14px;padding:0 14px;border-radius:999px}
+.size{font-size:14px;color:var(--mut);margin-top:12px}
+.size.over{color:var(--err)}
+.hint{font-size:14px;color:var(--mut);margin:6px 0 0}
+details{margin-top:14px}summary{cursor:pointer;font-weight:600}
+.warn{border-color:var(--warn)}
 @media(max-width:480px){.f{grid-template-columns:1fr auto}.f b{grid-column:1/-1}}
 </style>
 </head>
 <body>
 <main id="app">
-  <h1>NFC Paslezer</h1>
-  <p class="sub">Houd een pas tegen de achterkant van je telefoon en lees het serienummer (UID) uit.</p>
+  <h1>NFC Lezer &amp; Schrijver</h1>
+  <p class="sub">Lees passen en tags uit, of zet zelf een link, tekst, wifi, contact of Home Assistant-tag op een NFC-tag.</p>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabRead" aria-selected="true" aria-controls="paneRead">Lezen</button>
+    <button role="tab" id="tabWrite" aria-selected="false" aria-controls="paneWrite">Schrijven</button>
+  </div>
 
   <div class="ring" aria-hidden="true"><span></span><span></span><span></span>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 15c1.5-1.8 1.5-4.2 0-6M10 16.5c2.5-2.7 2.5-6.3 0-9M13 18c3.4-3.6 3.4-8.4 0-12"/></svg>
   </div>
 
-  <div class="row">
-    <button id="start">Start scannen</button>
-    <button id="stop" class="sec" hidden>Stop</button>
-  </div>
-  <div id="status" role="status">Tik op Start scannen. Werkt in Chrome op Android met NFC aan.</div>
+  <div id="status" role="status">Werkt in Chrome op Android met NFC aan.</div>
 
-  <section class="card" id="result" hidden>
-    <h2>Laatst gelezen pas</h2>
-    <div id="fields"></div>
-    <div class="rec" id="records"></div>
+  <!-- LEZEN -->
+  <section id="paneRead" role="tabpanel">
+    <div class="row">
+      <button id="start">Start scannen</button>
+      <button id="stop" class="sec" hidden>Stop</button>
+    </div>
+
+    <section class="card" id="result" hidden>
+      <h2>Laatst gelezen</h2>
+      <div id="fields"></div>
+      <div class="recs" id="records"></div>
+    </section>
+
+    <section class="card">
+      <div class="row" style="align-items:center;justify-content:space-between">
+        <h2 style="margin:0">Geschiedenis</h2>
+        <div class="row" style="flex:none">
+          <button class="sec" id="csv">Exporteer CSV</button>
+          <button class="sec" id="clear">Wissen</button>
+        </div>
+      </div>
+      <ul id="hist" style="margin-top:10px"></ul>
+    </section>
   </section>
 
-  <section class="card">
-    <div class="row" style="align-items:center;justify-content:space-between">
-      <h2 style="margin:0">Geschiedenis</h2>
-      <div class="row" style="flex:none">
-        <button class="sec" id="csv">Exporteer CSV</button>
-        <button class="sec" id="clear">Wissen</button>
+  <!-- SCHRIJVEN -->
+  <section id="paneWrite" role="tabpanel" hidden>
+    <section class="card">
+      <h2>Snel kiezen</h2>
+      <div class="chips" id="chips"></div>
+      <p class="hint">Vult het formulier alvast in; pas aan en tik daarna op Schrijf naar tag.</p>
+    </section>
+
+    <section class="card">
+      <h2>Wat zet je op de tag?</h2>
+      <label for="type">Soort</label>
+      <select id="type">
+        <option value="url">Link (website)</option>
+        <option value="text">Tekst</option>
+        <option value="wifi">Wifi-netwerk</option>
+        <option value="ha">Home Assistant-tag</option>
+        <option value="vcard">Contact (visitekaartje)</option>
+        <option value="tel">Telefoonnummer</option>
+        <option value="sms">Sms</option>
+        <option value="mail">E-mail</option>
+        <option value="geo">Locatie</option>
+      </select>
+      <div id="form"></div>
+      <div class="size" id="size"></div>
+
+      <label class="chk"><input type="checkbox" id="lock"> Tag daarna vergrendelen (alleen-lezen)</label>
+      <p class="hint" id="lockHint" hidden style="color:var(--err)">Let op: vergrendelen kan niet ongedaan worden gemaakt. De tag is daarna nooit meer te wijzigen.</p>
+
+      <div class="row" style="margin-top:16px">
+        <button id="write">Schrijf naar tag</button>
+        <button id="cancelWrite" class="sec" hidden>Annuleer</button>
       </div>
-    </div>
-    <ul id="hist" style="margin-top:10px"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Onderhoud</h2>
+      <div class="row">
+        <button class="sec" id="erase">Tag leegmaken</button>
+        <button class="sec" id="copyTag">Tag kopiëren</button>
+      </div>
+      <p class="hint">Kopiëren neemt de inhoud (link, tekst, wifi…) over naar een andere tag, niet het serienummer: dat zit vast in de chip.</p>
+      <details>
+        <summary>Welke tags werken?</summary>
+        <p class="hint">NTAG213 (±140 bytes), NTAG215 (±500 bytes) en NTAG216 (±870 bytes) werken het best. Voor op metaal heb je anti-metal-tags nodig. Bankpassen, OV-chipkaarten en MIFARE Classic kan Chrome niet beschrijven. Takenreeksen van NFC Tasks schrijf je met de NFC Tools-app.</p>
+      </details>
+    </section>
   </section>
 </main>
 <script>
 {
 const $=id=>document.getElementById(id);
 const statusEl=$('status');
-let reader=null,ctrl=null,hist=[];
+const enc=new TextEncoder();
+let reader=null,ctrl=null,wctrl=null,hist=[],pendingCopy=null;
 try{hist=JSON.parse(localStorage.getItem('nfcHist')||'[]')}catch(e){hist=[]}
 const save=()=>{try{localStorage.setItem('nfcHist',JSON.stringify(hist))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-
 function setStatus(t,cls=''){statusEl.textContent=t;statusEl.className=cls}
+const supported=()=>'NDEFReader' in window;
+const noSupport=()=>setStatus('Web NFC wordt hier niet ondersteund. Open deze pagina in Chrome op Android (via https) en zet NFC aan in je instellingen.','err');
 
+/* ---------- tabs ---------- */
+function tab(w){
+  const r=w==='read';
+  $('tabRead').setAttribute('aria-selected',r);$('tabWrite').setAttribute('aria-selected',!r);
+  $('paneRead').hidden=!r;$('paneWrite').hidden=r;
+  if(!r) stopScan(true); else cancelWrite(true);
+  setStatus(r?'Tik op Start scannen.':'Kies wat je wilt schrijven en tik op Schrijf naar tag.');
+}
+$('tabRead').onclick=()=>tab('read');$('tabWrite').onclick=()=>tab('write');
+
+/* ---------- UID ---------- */
 function formats(serial){
   const bytes=(serial||'').split(':').filter(Boolean).map(h=>parseInt(h,16));
   if(!bytes.length) return null;
   const hex=bytes.map(b=>b.toString(16).padStart(2,'0').toUpperCase());
   const be=bytes.reduce((a,b)=>a*256n+BigInt(b),0n);
   const le=[...bytes].reverse().reduce((a,b)=>a*256n+BigInt(b),0n);
-  const out=[
-    ['UID (hex)',hex.join(':')],
-    ['Hex aaneengesloten',hex.join('')],
-    ['Hex omgedraaid',[...hex].reverse().join('')],
-    ['Decimaal',be.toString()],
-    ['Decimaal omgedraaid',le.toString()],
-  ];
+  const out=[['UID (hex)',hex.join(':')],['Hex aaneengesloten',hex.join('')],['Hex omgedraaid',[...hex].reverse().join('')],['Decimaal',be.toString()],['Decimaal omgedraaid',le.toString()]];
   if(bytes.length===4) out.push(['10-cijferig (omgedraaid)',le.toString().padStart(10,'0')]);
   out.push(['Lengte',bytes.length+' bytes']);
   return out;
 }
 
-function decodeRecord(r){
-  try{
-    if(r.recordType==='text'){return 'Tekst: '+new TextDecoder(r.encoding||'utf-8').decode(r.data)}
-    if(r.recordType==='url'||r.recordType==='absolute-url'){return 'Link: '+new TextDecoder().decode(r.data)}
-    return r.recordType+(r.mediaType?' ('+r.mediaType+')':'');
-  }catch(e){return r.recordType}
+/* ---------- wifi (WSC) ---------- */
+function tlv(type,val){const b=new Uint8Array(4+val.length);b[0]=type>>8;b[1]=type&255;b[2]=val.length>>8;b[3]=val.length&255;b.set(val,4);return b}
+const cat=(...a)=>{const o=new Uint8Array(a.reduce((n,x)=>n+x.length,0));let i=0;for(const x of a){o.set(x,i);i+=x.length}return o};
+const u16=n=>new Uint8Array([n>>8,n&255]);
+function wifiPayload(ssid,pass,auth){
+  const open=auth==='open';
+  const cred=cat(tlv(0x1026,new Uint8Array([1])),tlv(0x1045,enc.encode(ssid)),tlv(0x1003,u16(open?0x0001:0x0020)),tlv(0x100F,u16(open?0x0001:0x0008)),tlv(0x1027,enc.encode(open?'':pass)),tlv(0x1020,new Uint8Array([255,255,255,255,255,255])));
+  return tlv(0x100E,cred);
+}
+function parseWifi(buf){
+  const d=new Uint8Array(buf);const out={};
+  const walk=(a,s,e)=>{let i=s;while(i+4<=e){const t=(a[i]<<8)|a[i+1],l=(a[i+2]<<8)|a[i+3],v=a.subarray(i+4,i+4+l);
+    if(t===0x100E)walk(a,i+4,i+4+l);else if(t===0x1045)out.ssid=new TextDecoder().decode(v);else if(t===0x1027)out.pass=new TextDecoder().decode(v);else if(t===0x1003)out.auth=((v[0]<<8)|v[1])===1?'open':'WPA/WPA2';i+=4+l}};
+  walk(d,0,d.length);return out;
 }
 
-function show(serial,records){
+/* ---------- lezen ---------- */
+function decodeRecord(r){
+  const td=(e)=>new TextDecoder(e||'utf-8').decode(r.data);
+  try{
+    if(r.recordType==='text') return {k:'Tekst',v:td(r.encoding),copy:{type:'text',text:td(r.encoding)}};
+    if(r.recordType==='url'||r.recordType==='absolute-url'){
+      const u=td();
+      if(/home-assistant\.io\/tag\//.test(u)) return {k:'Home Assistant-tag',v:'Tag-ID: '+u.split('/tag/')[1],copy:{type:'url',url:u}};
+      if(u.startsWith('tel:')) return {k:'Telefoon',v:u.slice(4),copy:{type:'url',url:u}};
+      if(u.startsWith('sms:')) return {k:'Sms',v:decodeURIComponent(u.slice(4)),copy:{type:'url',url:u}};
+      if(u.startsWith('mailto:')) return {k:'E-mail',v:decodeURIComponent(u.slice(7)),copy:{type:'url',url:u}};
+      if(u.startsWith('geo:')) return {k:'Locatie',v:u.slice(4),copy:{type:'url',url:u}};
+      return {k:'Link',v:u,copy:{type:'url',url:u}};
+    }
+    if(r.recordType==='mime'){
+      if(r.mediaType==='application/vnd.wfa.wsc'){const w=parseWifi(r.data.buffer.slice(r.data.byteOffset,r.data.byteOffset+r.data.byteLength));return {k:'Wifi',v:`Netwerk: ${w.ssid||'?'}\nBeveiliging: ${w.auth||'?'}${w.pass?'\nWachtwoord: '+w.pass:''}`,copy:{type:'mime',mediaType:r.mediaType,data:new Uint8Array(r.data.buffer,r.data.byteOffset,r.data.byteLength).slice()}}}
+      if(/^text\//.test(r.mediaType)||/vcard/.test(r.mediaType)) return {k:r.mediaType.includes('vcard')?'Contact':r.mediaType,v:td(),copy:{type:'mime',mediaType:r.mediaType,data:new Uint8Array(r.data.buffer,r.data.byteOffset,r.data.byteLength).slice()}};
+      return {k:'Bestand',v:r.mediaType,copy:{type:'mime',mediaType:r.mediaType,data:new Uint8Array(r.data.buffer,r.data.byteOffset,r.data.byteLength).slice()}};
+    }
+    if(r.recordType==='smart-poster') return {k:'Smart poster',v:'(link met titel)'};
+    if(r.recordType==='android.com:pkg') return {k:'App openen',v:td(),copy:{type:'ext',recordType:r.recordType,data:new Uint8Array(r.data.buffer,r.data.byteOffset,r.data.byteLength).slice()}};
+    if(r.recordType==='empty') return {k:'Leeg',v:'(lege regel)'};
+    return {k:r.recordType,v:r.mediaType||''};
+  }catch(e){return {k:r.recordType,v:''}}
+}
+function toWriteRecord(c){
+  if(c.type==='text') return {recordType:'text',data:c.text,lang:'nl'};
+  if(c.type==='url') return {recordType:'url',data:c.url};
+  if(c.type==='mime') return {recordType:'mime',mediaType:c.mediaType,data:c.data};
+  if(c.type==='ext') return {recordType:c.recordType,data:c.data};
+}
+
+function show(serial,recs){
   const f=formats(serial);
   $('result').hidden=false;
-  if(!f){$('fields').innerHTML='<p class="empty">Deze pas gaf geen serienummer door (bijv. bankpas of telefoon met willekeurig ID).</p>';}
-  else $('fields').innerHTML=f.map(([k,v])=>`<div class="f"><b>${k}</b><code>${esc(v)}</code>${k==='Lengte'?'<span></span>':`<button class="sec" data-copy="${esc(v)}">Kopieer</button>`}</div>`).join('');
-  $('records').textContent=records.length?('Inhoud: '+records.join(' · ')):'Geen NDEF-gegevens op de pas.';
+  $('fields').innerHTML=!f?'<p class="empty">Deze tag gaf geen serienummer door (bijv. bankpas of telefoon met willekeurig ID).</p>'
+    :f.map(([k,v])=>`<div class="f"><b>${k}</b><code>${esc(v)}</code>${k==='Lengte'?'<span></span>':`<button class="sec" data-copy="${esc(v)}">Kopieer</button>`}</div>`).join('');
+  $('records').innerHTML=recs.length?recs.map(r=>`<div><b>${esc(r.k)}</b>${esc(r.v)}</div>`).join(''):'<p class="empty" style="margin:0">Geen inhoud (NDEF) op deze tag.</p>';
 }
-
 function renderHist(){
-  $('hist').innerHTML=hist.length?hist.map((h,i)=>`<li><input aria-label="Naam" data-i="${i}" value="${esc(h.name||'')}" placeholder="Naam (bijv. werkpas)"><button class="sec" data-del="${i}" style="min-height:40px">✕</button><code>${esc(h.uid||'geen UID')}</code><small>${new Date(h.t).toLocaleString('nl-NL')}${h.dec?' · dec '+esc(h.dec):''}</small></li>`).join(''):'<li class="empty">Nog geen passen gescand.</li>';
+  $('hist').innerHTML=hist.length?hist.map((h,i)=>`<li><input aria-label="Naam" data-i="${i}" value="${esc(h.name||'')}" placeholder="Naam (bijv. werkpas)"><button class="sec" data-del="${i}" style="min-height:40px" aria-label="Verwijder">✕</button><code>${esc(h.uid||'geen UID')}</code><small>${new Date(h.t).toLocaleString('nl-NL')}${h.dec?' · dec '+esc(h.dec):''}${h.c?' · '+esc(h.c):''}</small></li>`).join(''):'<li class="empty">Nog niets gescand.</li>';
 }
 
-async function start(){
-  if(!('NDEFReader' in window)){
-    setStatus('Web NFC wordt hier niet ondersteund. Open deze pagina in Chrome op Android (via https) en zet NFC aan in je instellingen.','err');return;
-  }
+async function startScan(){
+  if(!supported()) return noSupport();
   try{
     reader=new NDEFReader();ctrl=new AbortController();
     await reader.scan({signal:ctrl.signal});
     document.body.classList.add('scanning');
     $('start').hidden=true;$('stop').hidden=false;
-    setStatus('Klaar. Houd een pas tegen de achterkant (midden) van je telefoon.');
+    setStatus('Klaar. Houd een pas of tag tegen de achterkant (midden) van je telefoon.','busy');
     reader.onreading=e=>{
       const recs=[...e.message.records].map(decodeRecord);
+      if(pendingCopy){ // tag kopiëren: stap 1
+        const rs=recs.map(r=>r.copy).filter(Boolean);
+        if(!rs.length){setStatus('Deze tag heeft geen inhoud die gekopieerd kan worden.','err');pendingCopy=null;stopScan(true);return}
+        pendingCopy=null;stopScan(true);
+        if(navigator.vibrate) navigator.vibrate(80);
+        doWrite(rs.map(toWriteRecord),'Inhoud gelezen ('+recs.map(r=>r.k).join(', ')+'). Houd nu de NIEUWE tag tegen je telefoon.');
+        return;
+      }
       show(e.serialNumber,recs);
-      const f=formats(e.serialNumber);
-      const uid=f?f[0][1]:'';
+      const f=formats(e.serialNumber);const uid=f?f[0][1]:'';
       const prev=hist.find(h=>h.uid&&h.uid===uid);
-      hist.unshift({uid,dec:f?f[4][1]:'',t:Date.now(),name:prev?prev.name:''});
+      hist.unshift({uid,dec:f?f[4][1]:'',t:Date.now(),name:prev?prev.name:'',c:recs.map(r=>r.k).join(', ')});
       hist=hist.slice(0,200);save();renderHist();
-      setStatus(uid?`Gelezen: ${uid}${prev&&prev.name?' ('+prev.name+')':''}`:'Pas gelezen, maar zonder serienummer.','ok');
+      setStatus(uid?`Gelezen: ${uid}${prev&&prev.name?' ('+prev.name+')':''}`:'Tag gelezen, maar zonder serienummer.','ok');
       if(navigator.vibrate) navigator.vibrate(80);
     };
-    reader.onreadingerror=()=>setStatus('Pas gedetecteerd, maar Chrome kan dit type niet lezen (bijv. bankpas, OV-chipkaart of MIFARE Classic). Zie uitleg hieronder.','err');
+    reader.onreadingerror=()=>setStatus('Tag gedetecteerd, maar Chrome kan dit type niet lezen (bijv. bankpas, OV-chipkaart of MIFARE Classic).','err');
   }catch(err){
     setStatus(err.name==='NotAllowedError'?'Toestemming voor NFC geweigerd. Sta NFC toe via het slotje in de adresbalk.':'Kon niet starten: '+err.message,'err');
   }
 }
-function stop(){if(ctrl)ctrl.abort();document.body.classList.remove('scanning');$('start').hidden=false;$('stop').hidden=true;setStatus('Gestopt.')}
+function stopScan(quiet){if(ctrl)ctrl.abort();ctrl=null;document.body.classList.remove('scanning');$('start').hidden=false;$('stop').hidden=true;if(!quiet)setStatus('Gestopt.')}
+$('start').onclick=startScan;$('stop').onclick=()=>stopScan();
 
-$('start').addEventListener('click',start);
-$('stop').addEventListener('click',stop);
+/* ---------- schrijven: formulier ---------- */
+const FORMS={
+  url:[['url','Link','url','https://']],
+  text:[['text','Tekst','textarea','']],
+  wifi:[['ssid','Netwerknaam (SSID)','text',''],['auth','Beveiliging','select:wpa=WPA/WPA2/WPA3 (wachtwoord)|open=Open (geen wachtwoord)',''],['pass','Wachtwoord','text','']],
+  ha:[['tagid','Tag-ID','text','']],
+  vcard:[['n','Naam','text',''],['org','Bedrijf','text',''],['tel','Telefoon','tel',''],['email','E-mail','email',''],['web','Website','url','']],
+  tel:[['tel','Telefoonnummer','tel','+31']],
+  sms:[['tel','Telefoonnummer','tel','+31'],['body','Bericht','textarea','']],
+  mail:[['to','Aan','email',''],['subj','Onderwerp','text',''],['body','Bericht','textarea','']],
+  geo:[['lat','Breedtegraad','text',''],['lon','Lengtegraad','text','']]
+};
+const HINTS={
+  ha:'Scan de tag daarna met de Home Assistant-app; hij verschijnt dan onder Instellingen → Tags en je kunt er een automatisering aan hangen.',
+  wifi:'Android en iPhone vragen bij aantikken of je wilt verbinden.',
+  geo:'Tip: laat de velden leeg en tik op "Huidige locatie".',
+  vcard:'Bij aantikken biedt de telefoon aan het contact op te slaan.'
+};
+function renderForm(vals={}){
+  const t=$('type').value;
+  $('form').innerHTML=FORMS[t].map(([id,lab,kind,ph])=>{
+    const v=esc(vals[id]??'');
+    if(kind==='textarea') return `<label for="f_${id}">${lab}</label><textarea id="f_${id}" placeholder="${esc(ph)}">${v}</textarea>`;
+    if(kind.startsWith('select:')) return `<label for="f_${id}">${lab}</label><select id="f_${id}">${kind.slice(7).split('|').map(o=>{const[k,l]=o.split('=');return `<option value="${k}"${vals[id]===k?' selected':''}>${l}</option>`}).join('')}</select>`;
+    return `<label for="f_${id}">${lab}</label><input id="f_${id}" type="${kind}" placeholder="${esc(ph)}" value="${v}"${kind==='text'&&/lat|lon/.test(id)?' inputmode="decimal"':''}>`;
+  }).join('')
+  +(t==='ha'?'<div class="row" style="margin-top:10px"><button class="sec" id="newId" type="button">Nieuwe willekeurige ID</button></div>':'')
+  +(t==='geo'?'<div class="row" style="margin-top:10px"><button class="sec" id="here" type="button">Huidige locatie</button></div>':'')
+  +(HINTS[t]?`<p class="hint">${HINTS[t]}</p>`:'');
+  if(t==='ha'&&!$('f_tagid').value) $('f_tagid').value=uuid();
+  if(t==='wifi'){const s=$('f_auth');const tog=()=>{$('f_pass').disabled=s.value==='open'};s.onchange=()=>{tog();updSize()};tog()}
+  if($('newId')) $('newId').onclick=()=>{$('f_tagid').value=uuid();updSize()};
+  if($('here')) $('here').onclick=()=>{
+    if(!navigator.geolocation) return setStatus('Locatie niet beschikbaar.','err');
+    setStatus('Locatie ophalen…','busy');
+    navigator.geolocation.getCurrentPosition(p=>{$('f_lat').value=p.coords.latitude.toFixed(6);$('f_lon').value=p.coords.longitude.toFixed(6);updSize();setStatus('Locatie ingevuld.','ok')},e=>setStatus('Locatie ophalen mislukt: '+e.message,'err'),{enableHighAccuracy:true,timeout:15000});
+  };
+  updSize();
+}
+const uuid=()=>(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)}));
+const val=id=>{const e=$('f_'+id);return e?e.value.trim():''};
+const vesc=s=>s.replace(/([\\;,])/g,'\\$1').replace(/\n/g,'\\n');
+
+function buildRecords(){
+  const t=$('type').value;
+  const need=(c,m)=>{if(!c)throw new Error(m)};
+  switch(t){
+    case 'url':{let u=val('url');need(u&&u!=='https://','Vul een link in.');if(!/^[a-z][a-z0-9+.-]*:/i.test(u))u='https://'+u;return {recs:[{recordType:'url',data:u}],desc:'Link: '+u}}
+    case 'text':{const s=val('text');need(s,'Vul tekst in.');return {recs:[{recordType:'text',data:s,lang:'nl'}],desc:'Tekst'}}
+    case 'wifi':{const ssid=val('ssid'),auth=val('auth'),pass=$('f_pass').value;need(ssid,'Vul de netwerknaam in.');if(auth!=='open')need(pass.length>=8,'Een wifi-wachtwoord is minstens 8 tekens.');return {recs:[{recordType:'mime',mediaType:'application/vnd.wfa.wsc',data:wifiPayload(ssid,pass,auth)}],desc:'Wifi: '+ssid}}
+    case 'ha':{const id=val('tagid');need(id,'Vul een tag-ID in.');need(/^[A-Za-z0-9_-]+$/.test(id),'Gebruik in de tag-ID alleen letters, cijfers, - en _.');return {recs:[{recordType:'url',data:'https://www.home-assistant.io/tag/'+id}],desc:'Home Assistant-tag: '+id}}
+    case 'vcard':{const n=val('n');need(n,'Vul een naam in.');const L=['BEGIN:VCARD','VERSION:3.0','N:'+vesc(n)+';;;;','FN:'+vesc(n)];
+      if(val('org'))L.push('ORG:'+vesc(val('org')));if(val('tel'))L.push('TEL;TYPE=CELL:'+val('tel'));if(val('email'))L.push('EMAIL:'+val('email'));if(val('web'))L.push('URL:'+val('web'));L.push('END:VCARD');
+      return {recs:[{recordType:'mime',mediaType:'text/vcard',data:enc.encode(L.join('\r\n'))}],desc:'Contact: '+n}}
+    case 'tel':{const n=val('tel').replace(/[^\d+]/g,'');need(n.length>3,'Vul een telefoonnummer in.');return {recs:[{recordType:'url',data:'tel:'+n}],desc:'Telefoon: '+n}}
+    case 'sms':{const n=val('tel').replace(/[^\d+]/g,'');need(n.length>3,'Vul een telefoonnummer in.');const b=val('body');return {recs:[{recordType:'url',data:'sms:'+n+(b?'?body='+encodeURIComponent(b):'')}],desc:'Sms naar '+n}}
+    case 'mail':{const to=val('to');need(to,'Vul een e-mailadres in.');const q=[];if(val('subj'))q.push('subject='+encodeURIComponent(val('subj')));if(val('body'))q.push('body='+encodeURIComponent(val('body')));return {recs:[{recordType:'url',data:'mailto:'+to+(q.length?'?'+q.join('&'):'')}],desc:'E-mail naar '+to}}
+    case 'geo':{const la=parseFloat(val('lat').replace(',','.')),lo=parseFloat(val('lon').replace(',','.'));need(!isNaN(la)&&!isNaN(lo)&&Math.abs(la)<=90&&Math.abs(lo)<=180,'Vul een geldige locatie in.');return {recs:[{recordType:'url',data:`geo:${la},${lo}`}],desc:'Locatie'}}
+  }
+}
+// schatting NDEF-grootte
+const URI_PRE=['http://www.','https://www.','http://','https://','tel:','mailto:'];
+function recSize(r){
+  let tlen=0,plen=0;
+  if(r.recordType==='url'){tlen=1;const p=URI_PRE.find(p=>r.data.startsWith(p));plen=1+enc.encode(p?r.data.slice(p.length):r.data).length}
+  else if(r.recordType==='text'){tlen=1;plen=1+(r.lang||'nl').length+enc.encode(r.data).length}
+  else if(r.recordType==='mime'){tlen=r.mediaType.length;plen=r.data.length}
+  else {tlen=r.recordType.length;plen=(r.data&&r.data.length)||0}
+  return 3+(plen>255?3:0)+tlen+plen;
+}
+function updSize(){
+  let n;try{n=buildRecords().recs.reduce((a,r)=>a+recSize(r),0)}catch(e){$('size').textContent='';$('size').className='size';return}
+  const total=n+(n>254?4:2);
+  const fits=total<=137?'past op elke tag (NTAG213 en groter)':total<=496?'past op NTAG215 of NTAG216, niet op NTAG213':total<=868?'past alleen op NTAG216':'te groot voor gangbare tags';
+  $('size').textContent=`Ongeveer ${total} bytes · ${fits}`;
+  $('size').className='size'+(total>868?' over':'');
+}
+$('type').onchange=()=>renderForm();
+$('form').addEventListener('input',updSize);
+$('lock').onchange=()=>{$('lockHint').hidden=!$('lock').checked};
+
+/* ---------- snelkeuzes ---------- */
+const PRESETS=[
+  ['Gasten-wifi','wifi',{ssid:'',auth:'wpa'}],
+  ['Nachtkastje (HA)','ha',{tagid:'nachtkastje'}],
+  ['Laadkabel (HA)','ha',{tagid:'laadkabel'}],
+  ['Voordeur (HA)','ha',{tagid:'voordeur'}],
+  ['Wasmachine (HA)','ha',{tagid:'wasmachine'}],
+  ['Visitekaartje','vcard',{}],
+  ['Bel mij','tel',{}],
+  ['Gevonden? (sleutels)','text',{text:'Gevonden? Bel of app me even op +31 6 … Bedankt!'}],
+  ['Thuislocatie','geo',{}]
+];
+$('chips').innerHTML=PRESETS.map((p,i)=>`<button class="sec" data-p="${i}">${p[0]}</button>`).join('');
+$('chips').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const[,t,v]=PRESETS[+b.dataset.p];$('type').value=t;renderForm(v);const first=$('form').querySelector('input:not([value]),input[value=""],textarea');if(first)first.focus()};
+
+/* ---------- schrijven ---------- */
+async function doWrite(records,msg,lock){
+  if(!supported()) return noSupport();
+  stopScan(true);
+  wctrl=new AbortController();
+  $('write').disabled=true;$('cancelWrite').hidden=false;$('erase').disabled=true;$('copyTag').disabled=true;
+  document.body.classList.add('scanning');
+  setStatus(msg||'Houd de tag nu tegen de achterkant van je telefoon…','busy');
+  try{
+    const w=new NDEFReader();
+    await w.write({records},{overwrite:true,signal:wctrl.signal});
+    if(lock){
+      setStatus('Geschreven. Houd de tag nog een keer tegen je telefoon om te vergrendelen…','busy');
+      if(!w.makeReadOnly) throw Object.assign(new Error('Vergrendelen wordt door deze Chrome-versie niet ondersteund; de tag is wel beschreven.'),{name:'Lock'});
+      await w.makeReadOnly({signal:wctrl.signal});
+      setStatus('Klaar! Tag beschreven én vergrendeld.','ok');
+    } else setStatus('Klaar! Tag beschreven. Tik hem aan om te testen (scherm ontgrendeld).','ok');
+    if(navigator.vibrate) navigator.vibrate([60,60,60]);
+  }catch(err){
+    if(err.name==='AbortError') setStatus('Schrijven geannuleerd.');
+    else if(err.name==='NotAllowedError') setStatus('Schrijven geweigerd: NFC-toestemming ontbreekt, of de tag is vergrendeld.','err');
+    else if(err.name==='NotSupportedError') setStatus('Deze tag kan niet met Chrome beschreven worden (bijv. MIFARE Classic of een bankpas).','err');
+    else if(err.name==='NetworkError') setStatus('Verbinding met de tag verbroken. Houd hem stil tegen de telefoon en probeer opnieuw. Is de tag misschien te klein?','err');
+    else setStatus(err.name==='Lock'?err.message:'Schrijven mislukt: '+err.message,'err');
+  }finally{
+    wctrl=null;document.body.classList.remove('scanning');
+    $('write').disabled=false;$('cancelWrite').hidden=true;$('erase').disabled=false;$('copyTag').disabled=false;
+  }
+}
+function cancelWrite(quiet){if(wctrl){wctrl.abort();wctrl=null}if(pendingCopy){pendingCopy=null;stopScan(true)}if(!quiet)setStatus('Geannuleerd.')}
+$('cancelWrite').onclick=()=>cancelWrite();
+$('write').onclick=()=>{
+  let b;try{b=buildRecords()}catch(e){return setStatus(e.message,'err')}
+  const lock=$('lock').checked;
+  if(lock&&!confirm('De tag wordt na het schrijven permanent vergrendeld. Dit kan NIET ongedaan worden gemaakt. Doorgaan?'))return;
+  doWrite(b.recs,`${b.desc} — houd de tag nu tegen de achterkant van je telefoon…`,lock);
+};
+$('erase').onclick=()=>doWrite([{recordType:'empty'}],'Leegmaken — houd de tag tegen je telefoon…');
+$('copyTag').onclick=async()=>{
+  pendingCopy=true;await startScan();
+  if(ctrl){$('cancelWrite').hidden=false;setStatus('Tag kopiëren: houd eerst de BRON-tag tegen je telefoon…','busy')}
+  else pendingCopy=null;
+};
+
+/* ---------- overige ---------- */
 document.addEventListener('click',async e=>{
   const c=e.target.closest('[data-copy]');
   if(c){try{await navigator.clipboard.writeText(c.dataset.copy);c.textContent='Gekopieerd';setTimeout(()=>c.textContent='Kopieer',1200)}catch(x){setStatus('Kopiëren mislukt.','err')}}
@@ -160,13 +428,14 @@ document.addEventListener('click',async e=>{
   if(d){hist.splice(+d.dataset.del,1);save();renderHist()}
 });
 $('hist').addEventListener('change',e=>{if(e.target.dataset.i!=null){hist[+e.target.dataset.i].name=e.target.value;save()}});
-$('clear').addEventListener('click',()=>{if($('clear').dataset.sure){hist=[];save();renderHist();$('clear').textContent='Wissen';delete $('clear').dataset.sure}else{$('clear').textContent='Zeker?';$('clear').dataset.sure=1;setTimeout(()=>{$('clear').textContent='Wissen';delete $('clear').dataset.sure},3000)}});
-$('csv').addEventListener('click',()=>{
-  const rows=[['naam','uid_hex','decimaal','tijd'],...hist.map(h=>[h.name||'',h.uid,h.dec,new Date(h.t).toISOString()])];
+$('clear').onclick=()=>{if($('clear').dataset.sure){hist=[];save();renderHist();$('clear').textContent='Wissen';delete $('clear').dataset.sure}else{$('clear').textContent='Zeker?';$('clear').dataset.sure=1;setTimeout(()=>{$('clear').textContent='Wissen';delete $('clear').dataset.sure},3000)}};
+$('csv').onclick=()=>{
+  const rows=[['naam','uid_hex','decimaal','inhoud','tijd'],...hist.map(h=>[h.name||'',h.uid,h.dec,h.c||'',new Date(h.t).toISOString()])];
   const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='nfc-passen.csv';a.click();
-});
-renderHist();
+};
+renderHist();renderForm();
+if(location.hash==='#schrijven')tab('write');
 }
 </script>
 </body>
