@@ -535,6 +535,7 @@ function openCard(c){
   ${c.recs&&c.recs.length?`<div class="card" style="margin:14px 0 0"><h2>Inhoud van de tag</h2><div class="recs" style="margin:0">${c.recs.map(r=>`<div><b>${esc(r.k)}</b>${esc(r.v)}</div>`).join('')}</div></div>`:''}
   ${c.note?`<div class="card" style="margin:14px 0 0"><h2>Notitie</h2><div style="white-space:pre-wrap">${esc(c.note)}</div></div>`:''}
   <p class="hint">Toegevoegd ${new Date(c.created).toLocaleDateString('nl-NL')}${c.lastSeen?' · laatst gescand '+new Date(c.lastSeen).toLocaleString('nl-NL'):''}${c.scans?' · '+c.scans+'× gescand':''}</p>
+  ${c.uid&&!(c.copies&&c.copies.length)?`<div class="card warn" style="margin:14px 0 0"><h2>Kopiëren naar een lege tag?</h2><p class="hint" style="margin:0">Dat kan bij deze pas niet. Hij werkt op zijn serienummer, en dat zit vast in de chip. Een lege tag krijgt een eigen, ander serienummer, dus de lezer herkent een kopie niet. De wallet bewaart het nummer wel, maar kan er geen werkende kopie van maken.</p></div>`:''}
   <div class="row" style="margin-top:14px"><button data-a="edit">Bewerken</button>${c.copies&&c.copies.length?'<button class="sec" data-a="towrite">Inhoud op nieuwe tag</button>':''}</div>
   <div class="row" style="margin-top:10px"><button class="sec" data-a="del" style="color:var(--err)">Verwijderen</button></div>`;
   if(nums.length){
