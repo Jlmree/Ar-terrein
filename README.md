@@ -14,4 +14,4 @@ Open `index.html` via GitHub Pages (https) zodat AR, camera en GPS werken.
 
 ## NFC Lezer & Schrijver
 
-`nfc/` – lees en beschrijf NFC-passen en -tags met je telefoon (Web NFC, Chrome op Android). Lezen: serienummer (UID) als hex, omgedraaid en decimaal (incl. 10-cijferig) plus de inhoud van de tag, met geschiedenis, namen en CSV-export. Schrijven: link, tekst, wifi, Home Assistant-tag, contact, telefoon, sms, e-mail of locatie, met snelkeuzes, groottecheck, leegmaken, inhoud kopiëren en optioneel vergrendelen. Open via GitHub Pages: `/nfc/`.
+`nfc/` – lees en beschrijf NFC-passen en -tags met je telefoon (Web NFC, Chrome op Android). Lezen: serienummer (UID) als hex, omgedraaid en decimaal (incl. 10-cijferig) plus de inhoud van de tag, met geschiedenis, namen en CSV-export. Schrijven: link, tekst, wifi, Home Assistant-tag, contact, telefoon, sms, e-mail of locatie, met snelkeuzes, groottecheck, leegmaken, inhoud kopiëren en optioneel vergrendelen. Wallet: gescande passen bewaren met naam, soort, kleur, foto, notitie en streepjescode; herkent passen bij het scannen; back-up als JSON. Open via GitHub Pages: `/nfc/`.

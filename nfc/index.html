@@ -8,6 +8,7 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f4f6f9,#0f1b2d);--card:light-dark(#fff,#18273d);--ink:light-dark(#0f1b2d,#eef2f7);--mut:light-dark(#5b6878,#9aa8ba);--acc:#2f7cf6;--ok:#1fa463;--err:#e0483e;--warn:#d98a00;--line:light-dark(#dde3ea,#2a3b54)}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:640px;margin:auto;padding:20px 16px 60px}
 h1{font-size:28px;margin:4px 0 4px}
@@ -59,16 +60,40 @@ label.chk input{width:22px;height:22px;flex:none}
 .hint{font-size:14px;color:var(--mut);margin:6px 0 0}
 details{margin-top:14px}summary{cursor:pointer;font-weight:600}
 .warn{border-color:var(--warn)}
+.tabs{grid-template-columns:repeat(3,1fr)}
+.wtools{display:flex;gap:8px;margin-bottom:10px}
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.pcard{position:relative;aspect-ratio:1.586;border-radius:14px;padding:12px;color:#fff;text-align:left;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 2px 8px rgb(0 0 0/.18);overflow:hidden;min-height:0;font-weight:600;background-size:cover;background-position:center}
+.pcard::after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgb(255 255 255/.18),transparent 55%);pointer-events:none}
+.pcard .pn{font-size:16px;line-height:1.2;text-shadow:0 1px 2px rgb(0 0 0/.35)}
+.pcard .pc{font-size:12px;opacity:.9;font-weight:500}
+.pcard .pu{font:600 13px ui-monospace,Menlo,monospace;opacity:.9;text-shadow:0 1px 2px rgb(0 0 0/.35)}
+.pcard.photo .pn,.pcard.photo .pu,.pcard.photo .pc{background:rgb(0 0 0/.45);padding:2px 6px;border-radius:6px;align-self:flex-start}
+dialog{border:0;padding:0;border-radius:20px;background:var(--bg);color:var(--ink);width:min(600px,100vw - 16px);max-height:calc(100dvh - 24px)}
+dialog::backdrop{background:rgb(0 0 0/.5)}
+.dlg{padding:16px}
+.dhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.dhead h2{margin:0;font-size:22px;overflow-wrap:anywhere}
+.big{aspect-ratio:auto;min-height:170px;margin-bottom:12px}
+.big .pn{font-size:22px}
+.bc{background:#fff;border-radius:12px;padding:14px 12px 8px;text-align:center;color:#000}
+.bc svg{width:100%;height:90px;display:block}
+.bc div{font:600 18px ui-monospace,Menlo,monospace;letter-spacing:1px;margin-top:6px;overflow-wrap:anywhere}
+.sw{display:flex;gap:8px;flex-wrap:wrap}
+.sw button{width:40px;min-height:40px;padding:0;border-radius:50%;border:3px solid transparent}
+.sw button[aria-pressed=true]{border-color:var(--ink)}
+.known{margin:10px 0 0;font-size:14px;color:var(--ok);font-weight:600}
 @media(max-width:480px){.f{grid-template-columns:1fr auto}.f b{grid-column:1/-1}}
 </style>
 </head>
 <body>
 <main id="app">
   <h1>NFC Lezer &amp; Schrijver</h1>
-  <p class="sub">Lees passen en tags uit, of zet zelf een link, tekst, wifi, contact of Home Assistant-tag op een NFC-tag.</p>
+  <p class="sub">Lees passen en tags uit, bewaar ze in je wallet, of zet zelf een link, tekst, wifi, contact of Home Assistant-tag op een NFC-tag.</p>
 
   <div class="tabs" role="tablist">
     <button role="tab" id="tabRead" aria-selected="true" aria-controls="paneRead">Lezen</button>
+    <button role="tab" id="tabWallet" aria-selected="false" aria-controls="paneWallet">Wallet</button>
     <button role="tab" id="tabWrite" aria-selected="false" aria-controls="paneWrite">Schrijven</button>
   </div>
 
@@ -89,6 +114,8 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:600}
       <h2>Laatst gelezen</h2>
       <div id="fields"></div>
       <div class="recs" id="records"></div>
+      <p class="known" id="known" hidden></p>
+      <div class="row" style="margin-top:12px"><button id="saveCard">Opslaan in wallet</button></div>
     </section>
 
     <section class="card">
@@ -102,6 +129,31 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:600}
       <ul id="hist" style="margin-top:10px"></ul>
     </section>
   </section>
+
+  <!-- WALLET -->
+  <section id="paneWallet" role="tabpanel" hidden>
+    <div class="wtools">
+      <input id="wq" type="search" placeholder="Zoek op naam of nummer" aria-label="Zoeken">
+    </div>
+    <div class="chips" id="wcats" style="margin-bottom:12px"></div>
+    <div class="wgrid" id="wgrid"></div>
+    <div class="row" style="margin-top:16px">
+      <button id="wScan">Pas scannen</button>
+      <button class="sec" id="wManual">Handmatig toevoegen</button>
+    </div>
+    <section class="card">
+      <h2>Back-up</h2>
+      <p class="hint" style="margin:0 0 10px">De wallet staat alleen op deze telefoon, in Chrome. Maak af en toe een back-up, want als je je browsergegevens wist, ben je hem kwijt.</p>
+      <div class="row">
+        <button class="sec" id="wExport">Back-up opslaan</button>
+        <button class="sec" id="wImport">Back-up terugzetten</button>
+      </div>
+      <input type="file" id="wImportFile" accept="application/json,.json" hidden>
+    </section>
+  </section>
+
+  <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+  <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
 
   <!-- SCHRIJVEN -->
   <section id="paneWrite" role="tabpanel" hidden>
@@ -156,7 +208,13 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:600}
 const $=id=>document.getElementById(id);
 const statusEl=$('status');
 const enc=new TextEncoder();
-let reader=null,ctrl=null,wctrl=null,hist=[],pendingCopy=null;
+let reader=null,ctrl=null,wctrl=null,hist=[],pendingCopy=null,wallet=[],lastScan=null;
+try{wallet=JSON.parse(localStorage.getItem('nfcWallet')||'[]')}catch(e){wallet=[]}
+function saveWallet(){try{localStorage.setItem('nfcWallet',JSON.stringify(wallet));return true}catch(e){setStatus('Opslaan mislukt: de opslag van de browser is vol. Verwijder foto\'s of passen, of maak een back-up.','err');return false}}
+const b64=u=>{let s='';for(const b of u)s+=String.fromCharCode(b);return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const serCopy=c=>c.data?{...c,data:b64(c.data)}:{...c};
+const deserCopy=c=>c.data?{...c,data:unb64(c.data)}:{...c};
 try{hist=JSON.parse(localStorage.getItem('nfcHist')||'[]')}catch(e){hist=[]}
 const save=()=>{try{localStorage.setItem('nfcHist',JSON.stringify(hist))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -165,14 +223,16 @@ const supported=()=>'NDEFReader' in window;
 const noSupport=()=>setStatus('Web NFC wordt hier niet ondersteund. Open deze pagina in Chrome op Android (via https) en zet NFC aan in je instellingen.','err');
 
 /* ---------- tabs ---------- */
+let curTab='read';
 function tab(w){
-  const r=w==='read';
-  $('tabRead').setAttribute('aria-selected',r);$('tabWrite').setAttribute('aria-selected',!r);
-  $('paneRead').hidden=!r;$('paneWrite').hidden=r;
-  if(!r) stopScan(true); else cancelWrite(true);
-  setStatus(r?'Tik op Start scannen.':'Kies wat je wilt schrijven en tik op Schrijf naar tag.');
+  curTab=w;
+  for(const [t,p,k] of [['tabRead','paneRead','read'],['tabWallet','paneWallet','wallet'],['tabWrite','paneWrite','write']]){$(t).setAttribute('aria-selected',w===k);$(p).hidden=w!==k}
+  document.querySelector('.ring').hidden=w==='wallet';
+  stopScan(true);cancelWrite(true);
+  if(w==='wallet'){renderWallet();setStatus(wallet.length?`${wallet.length} ${wallet.length===1?'pas':'passen'} in je wallet. Tik op een pas voor details.`:'Je wallet is nog leeg. Scan een pas en tik op "Opslaan in wallet".')}
+  else setStatus(w==='read'?'Tik op Start scannen.':'Kies wat je wilt schrijven en tik op Schrijf naar tag.');
 }
-$('tabRead').onclick=()=>tab('read');$('tabWrite').onclick=()=>tab('write');
+$('tabRead').onclick=()=>tab('read');$('tabWallet').onclick=()=>tab('wallet');$('tabWrite').onclick=()=>tab('write');
 
 /* ---------- UID ---------- */
 function formats(serial){
@@ -264,12 +324,19 @@ async function startScan(){
         doWrite(rs.map(toWriteRecord),'Inhoud gelezen ('+recs.map(r=>r.k).join(', ')+'). Houd nu de NIEUWE tag tegen je telefoon.');
         return;
       }
+      if(curTab==='wallet') tab('read');
       show(e.serialNumber,recs);
       const f=formats(e.serialNumber);const uid=f?f[0][1]:'';
+      lastScan={serial:e.serialNumber||'',uid,recs:recs.map(r=>({k:r.k,v:r.v})),copies:recs.map(r=>r.copy).filter(Boolean).map(serCopy)};
+      const card=uid&&wallet.find(c=>c.uid===uid);
+      if(card){card.lastSeen=Date.now();card.scans=(card.scans||0)+1;saveWallet()}
+      $('known').hidden=!card;$('known').textContent=card?`✓ Staat in je wallet als "${card.name}"`:'';
+      $('saveCard').textContent=card?'Open in wallet':'Opslaan in wallet';
       const prev=hist.find(h=>h.uid&&h.uid===uid);
-      hist.unshift({uid,dec:f?f[4][1]:'',t:Date.now(),name:prev?prev.name:'',c:recs.map(r=>r.k).join(', ')});
+      const nm=card?card.name:(prev?prev.name:'');
+      hist.unshift({uid,dec:f?f[4][1]:'',t:Date.now(),name:nm,c:recs.map(r=>r.k).join(', ')});
       hist=hist.slice(0,200);save();renderHist();
-      setStatus(uid?`Gelezen: ${uid}${prev&&prev.name?' ('+prev.name+')':''}`:'Tag gelezen, maar zonder serienummer.','ok');
+      setStatus(uid?`Gelezen: ${uid}${nm?' ('+nm+')':''}`:'Tag gelezen, maar zonder serienummer.','ok');
       if(navigator.vibrate) navigator.vibrate(80);
     };
     reader.onreadingerror=()=>setStatus('Tag gedetecteerd, maar Chrome kan dit type niet lezen (bijv. bankpas, OV-chipkaart of MIFARE Classic).','err');
@@ -419,6 +486,151 @@ $('copyTag').onclick=async()=>{
   if(ctrl){$('cancelWrite').hidden=false;setStatus('Tag kopiëren: houd eerst de BRON-tag tegen je telefoon…','busy')}
   else pendingCopy=null;
 };
+
+/* ---------- wallet ---------- */
+const CATS=['Afval','Werk','Toegang','Sport','Bibliotheek','Winkel','Overig'];
+const COLORS=['#2f7cf6','#1fa463','#e0483e','#d98a00','#8a4fd8','#0f8b8d','#d6457f','#3d4b5c'];
+let wcat='Alle',dlgCard=null,editDraft=null;
+const fmtList=c=>c.serial?(formats(c.serial)||[]).filter(([k])=>k!=='Lengte'):[];
+function cardNumbers(c){const l=fmtList(c);if(c.number)l.unshift(['Pasnummer',c.number]);return l}
+function shortNo(c){const n=c.number||c.uid||'';return n.length>14?'…'+n.slice(-11):n}
+function cardFace(c,big){
+  const ph=c.photo?` photo" style="background-image:url(${esc(c.photo)})`:`" style="background:${esc(c.color||COLORS[0])}`;
+  return `<${big?'div':'button'} class="pcard${big?' big':''}${ph}"${big?'':` data-card="${esc(c.id)}"`}><span><span class="pn">${esc(c.name)}</span><br><span class="pc">${esc(c.cat||'Overig')}</span></span><span class="pu">${esc(shortNo(c))}</span></${big?'div':'button'}>`;
+}
+function renderWallet(){
+  const cats=['Alle',...CATS.filter(k=>wallet.some(c=>(c.cat||'Overig')===k))];
+  if(!cats.includes(wcat))wcat='Alle';
+  $('wcats').innerHTML=cats.length>2?cats.map(k=>`<button class="${k===wcat?'':'sec'}" data-wcat="${k}">${k}</button>`).join(''):'';
+  const q=$('wq').value.trim().toLowerCase().replace(/[:\s]/g,'');
+  const list=wallet.filter(c=>(wcat==='Alle'||(c.cat||'Overig')===wcat)&&(!q||[c.name,c.note,c.number,...fmtList(c).map(f=>f[1])].some(v=>v&&String(v).toLowerCase().replace(/[:\s]/g,'').includes(q))))
+    .sort((a,b)=>(b.lastSeen||b.created)-(a.lastSeen||a.created));
+  $('wgrid').innerHTML=list.length?list.map(c=>cardFace(c)).join(''):`<p class="empty" style="grid-column:1/-1">${wallet.length?'Geen passen gevonden.':'Nog geen passen. Scan een pas en tik op "Opslaan in wallet", of voeg er een handmatig toe.'}</p>`;
+}
+$('wcats').onclick=e=>{const b=e.target.closest('[data-wcat]');if(b){wcat=b.dataset.wcat;renderWallet()}};
+$('wq').oninput=renderWallet;
+$('wgrid').onclick=e=>{const b=e.target.closest('[data-card]');if(b)openCard(wallet.find(c=>c.id===b.dataset.card))};
+$('wScan').onclick=()=>{tab('read');startScan()};
+$('wManual').onclick=()=>editCard({id:uuid(),name:'',cat:'Overig',color:COLORS[wallet.length%COLORS.length],created:Date.now(),serial:'',uid:'',number:'',recs:[],copies:[],note:'',photo:''},true);
+$('saveCard').onclick=()=>{
+  if(!lastScan)return;
+  const ex=lastScan.uid&&wallet.find(c=>c.uid===lastScan.uid);
+  if(ex){ex.recs=lastScan.recs;ex.copies=lastScan.copies;saveWallet();tab('wallet');openCard(ex);return}
+  const guess=(hist.find(h=>h.uid===lastScan.uid&&h.name)||{}).name||'';
+  editCard({id:uuid(),name:guess,cat:'Overig',color:COLORS[wallet.length%COLORS.length],created:Date.now(),lastSeen:Date.now(),scans:1,serial:lastScan.serial,uid:lastScan.uid,number:'',recs:lastScan.recs,copies:lastScan.copies,note:'',photo:''},true);
+};
+
+function closeDlg(){$('dlg').close();dlgCard=null;editDraft=null}
+$('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))closeDlg()});
+function openCard(c){
+  if(!c)return;dlgCard=c;
+  const nums=cardNumbers(c);
+  const pick=c.barcode!=null&&nums[c.barcode]?c.barcode:0;
+  $('dlgBody').innerHTML=`<div class="dhead"><h2>${esc(c.name)}</h2><button class="sec" data-a="close" aria-label="Sluiten">✕</button></div>
+  ${cardFace(c,true)}
+  ${nums.length?`<div class="bc" id="bc"></div>
+  <label for="bcSel">Nummer voor de streepjescode</label><select id="bcSel">${nums.map(([k,v],i)=>`<option value="${i}"${i===pick?' selected':''}>${esc(k)}: ${esc(v)}</option>`).join('')}</select>
+  <p class="hint">Sommige balies en poortjes scannen een streepjescode. Kies welk nummer daar hoort; dat verschilt per pas.</p>`:''}
+  ${nums.length?`<div class="card" style="margin:14px 0 0"><h2>Nummers</h2>${nums.map(([k,v])=>`<div class="f"><b>${esc(k)}</b><code>${esc(v)}</code><button class="sec" data-copy="${esc(v)}">Kopieer</button></div>`).join('')}</div>`:''}
+  ${c.recs&&c.recs.length?`<div class="card" style="margin:14px 0 0"><h2>Inhoud van de tag</h2><div class="recs" style="margin:0">${c.recs.map(r=>`<div><b>${esc(r.k)}</b>${esc(r.v)}</div>`).join('')}</div></div>`:''}
+  ${c.note?`<div class="card" style="margin:14px 0 0"><h2>Notitie</h2><div style="white-space:pre-wrap">${esc(c.note)}</div></div>`:''}
+  <p class="hint">Toegevoegd ${new Date(c.created).toLocaleDateString('nl-NL')}${c.lastSeen?' · laatst gescand '+new Date(c.lastSeen).toLocaleString('nl-NL'):''}${c.scans?' · '+c.scans+'× gescand':''}</p>
+  <div class="row" style="margin-top:14px"><button data-a="edit">Bewerken</button>${c.copies&&c.copies.length?'<button class="sec" data-a="towrite">Inhoud op nieuwe tag</button>':''}</div>
+  <div class="row" style="margin-top:10px"><button class="sec" data-a="del" style="color:var(--err)">Verwijderen</button></div>`;
+  if(nums.length){
+    const draw=()=>{const i=+$('bcSel').value;const v=nums[i][1].replace(/:/g,'');const svg=code128(v);$('bc').innerHTML=(svg||'<p>Dit nummer past niet in een streepjescode.</p>')+`<div>${esc(v)}</div>`;if(c.barcode!==i){c.barcode=i;saveWallet()}};
+    $('bcSel').onchange=draw;draw();
+  }
+  if(!$('dlg').open)$('dlg').showModal();
+  $('dlg').scrollTop=0;
+}
+function editCard(c,isNew){
+  dlgCard=c;editDraft={...c};
+  const d=editDraft;
+  $('dlgBody').innerHTML=`<div class="dhead"><h2>${isNew?'Pas opslaan':'Pas bewerken'}</h2><button class="sec" data-a="${isNew?'close':'back'}" aria-label="Sluiten">✕</button></div>
+  <div id="prev"></div>
+  <label for="e_name">Naam</label><input id="e_name" value="${esc(d.name)}" placeholder="Bijv. Afvalpas, Werkpas, Sportschool">
+  <label for="e_cat">Soort</label><select id="e_cat">${CATS.map(k=>`<option${k===(d.cat||'Overig')?' selected':''}>${k}</option>`).join('')}</select>
+  <label>Kleur</label><div class="sw" id="e_col">${COLORS.map(k=>`<button type="button" data-col="${k}" style="background:${k}" aria-label="Kleur ${k}" aria-pressed="${k===d.color}"></button>`).join('')}</div>
+  <label for="e_num">Pasnummer (zoals op de pas gedrukt, optioneel)</label><input id="e_num" value="${esc(d.number||'')}" inputmode="text" placeholder="Bijv. het nummer onder de streepjescode">
+  ${d.uid?`<p class="hint">Serienummer (UID): <b>${esc(d.uid)}</b></p>`:'<p class="hint">Zonder scan is er geen serienummer. Scan de pas later en tik dan op "Opslaan in wallet" om hem te koppelen.</p>'}
+  <label for="e_note">Notitie</label><textarea id="e_note" placeholder="Bijv. pincode NIET hier, wel: geldig tot…">${esc(d.note||'')}</textarea>
+  <label>Foto van de pas (optioneel)</label>
+  <div class="row"><button class="sec" type="button" data-a="photo">${d.photo?'Andere foto':'Foto maken'}</button>${d.photo?'<button class="sec" type="button" data-a="nophoto">Foto weghalen</button>':''}</div>
+  <div class="row" style="margin-top:18px"><button data-a="save">Opslaan</button></div>`;
+  const upd=()=>{d.name=$('e_name').value.trim()||'Naamloze pas';d.cat=$('e_cat').value;d.number=$('e_num').value.trim();d.note=$('e_note').value;$('prev').innerHTML=cardFace(d,true)};
+  $('dlgBody').oninput=upd;$('e_cat').onchange=upd;
+  $('e_col').onclick=e=>{const b=e.target.closest('[data-col]');if(!b)return;d.color=b.dataset.col;$('e_col').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));upd()};
+  d._isNew=isNew;upd();if(!d.name||d.name==='Naamloze pas')d.name='';
+  if(!$('dlg').open)$('dlg').showModal();
+  $('dlg').scrollTop=0;
+  if(isNew&&!c.name)setTimeout(()=>$('e_name').focus(),50);
+}
+$('photoIn').onchange=async()=>{
+  const f=$('photoIn').files[0];$('photoIn').value='';if(!f||!editDraft)return;
+  try{
+    const img=await createImageBitmap(f);const s=Math.min(1,640/Math.max(img.width,img.height));
+    const cv=document.createElement('canvas');cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);
+    cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+    const dr={...editDraft,name:$('e_name').value,cat:$('e_cat').value,number:$('e_num').value,note:$('e_note').value,photo:cv.toDataURL('image/jpeg',.72)};
+    const isNew=dr._isNew,orig=dlgCard;delete dr._isNew;editCard(dr,isNew);dlgCard=orig;
+  }catch(e){setStatus('Foto verwerken mislukt.','err')}
+};
+$('dlgBody').addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;const c=dlgCard;
+  if(a==='close')return closeDlg();
+  if(a==='back')return openCard(c);
+  if(a==='edit')return editCard(c,false);
+  if(a==='photo')return $('photoIn').click();
+  if(a==='nophoto'){editDraft.photo='';$('prev').innerHTML=cardFace(editDraft,true);b.remove();return}
+  if(a==='save'){
+    const d=editDraft;d.name=$('e_name').value.trim()||'Naamloze pas';d.cat=$('e_cat').value;d.number=$('e_num').value.trim();d.note=$('e_note').value;
+    const isNew=d._isNew;delete d._isNew;
+    const old=JSON.stringify(wallet);
+    const i=wallet.findIndex(x=>x.id===d.id);if(i>=0)wallet[i]=d;else wallet.push(d);
+    if(!saveWallet()){wallet=JSON.parse(old);return}
+    hist.forEach(h=>{if(d.uid&&h.uid===d.uid)h.name=d.name});save();renderHist();
+    if(curTab!=='wallet')tab('wallet');else renderWallet();
+    if(lastScan&&lastScan.uid&&lastScan.uid===d.uid){$('known').hidden=false;$('known').textContent=`✓ Staat in je wallet als "${d.name}"`;$('saveCard').textContent='Open in wallet'}
+    setStatus(isNew?`"${d.name}" opgeslagen in je wallet.`:'Wijzigingen opgeslagen.','ok');
+    return openCard(d);
+  }
+  if(a==='del'){
+    if(b.dataset.sure){wallet=wallet.filter(x=>x.id!==c.id);saveWallet();closeDlg();renderWallet();setStatus(`"${c.name}" verwijderd.`);return}
+    b.dataset.sure=1;b.textContent='Zeker weten? Tik nogmaals';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Verwijderen'}},3000);return;
+  }
+  if(a==='towrite'){
+    const recs=c.copies.map(deserCopy).map(toWriteRecord);closeDlg();tab('write');
+    doWrite(recs,`Inhoud van "${c.name}" — houd de NIEUWE tag tegen je telefoon…`);
+  }
+});
+$('wExport').onclick=()=>{
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'nfc-wallet',v:1,saved:new Date().toISOString(),cards:wallet},null,1)],{type:'application/json'}));
+  a.download=`nfc-wallet-${new Date().toISOString().slice(0,10)}.json`;a.click();setStatus('Back-up gedownload.','ok');
+};
+$('wImport').onclick=()=>$('wImportFile').click();
+$('wImportFile').onchange=async()=>{
+  const f=$('wImportFile').files[0];$('wImportFile').value='';if(!f)return;
+  try{
+    const j=JSON.parse(await f.text());const cards=Array.isArray(j)?j:j.cards;if(!Array.isArray(cards))throw 0;
+    let n=0;const old=JSON.stringify(wallet);
+    for(const c of cards){if(!c||!c.id||!c.name)continue;const i=wallet.findIndex(x=>x.id===c.id);if(i>=0)wallet[i]=c;else wallet.push(c);n++}
+    if(!saveWallet()){wallet=JSON.parse(old);return}
+    renderWallet();setStatus(`${n} ${n===1?'pas':'passen'} teruggezet.`,'ok');
+  }catch(e){setStatus('Dit is geen geldige wallet-back-up.','err')}
+};
+
+/* Code 128 streepjescode */
+const C128='212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112'.split(' ');
+function code128(s){
+  if(!s)return null;let codes;
+  if(/^\d+$/.test(s)&&s.length%2===0){codes=[105];for(let i=0;i<s.length;i+=2)codes.push(+s.substr(i,2))}
+  else{codes=[104];for(const ch of s){const k=ch.charCodeAt(0);if(k<32||k>126)return null;codes.push(k-32)}}
+  let sum=codes[0];for(let i=1;i<codes.length;i++)sum+=codes[i]*i;codes.push(sum%103,106);
+  let x=10,r='';
+  for(const c of codes){const w=C128[c];for(let i=0;i<w.length;i++){const n=+w[i];if(i%2===0)r+=`<rect x="${x}" width="${n}" height="60"/>`;x+=n}}
+  return `<svg viewBox="0 0 ${x+10} 60" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="Streepjescode">${r}</svg>`;
+}
 
 /* ---------- overige ---------- */
 document.addEventListener('click',async e=>{
